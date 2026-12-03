@@ -1,0 +1,10 @@
+=== Prueba 1: 10 compradores simultaneos, 3 unidades en stock ===
+Compras exitosas (codigo 0): 3 (esperado 3)
+Rechazadas por stock insuficiente (codigo 2): 7 (esperado 7)
+Stock final: 0 (esperado 0, nunca negativo)
+RESULTADO: OK
+
+=== Prueba 2: 40 transferencias cruzadas en paralelo (sucursales 1 y 2) ===
+Transferencias exitosas: 40 (esperado 40)  |  Conflictos/deadlock (codigo 6): 0 (esperado 0)
+Unidades antes: 200  despues: 200 (deben ser iguales: no se crean ni pierden unidades)
+RESULTADO: OK

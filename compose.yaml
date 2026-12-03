@@ -1,0 +1,47 @@
+# Entorno completo de demostración: PostgreSQL 16 + MongoDB 8 + la aplicación.
+#   docker compose up --build      ->  http://localhost:3000
+# La primera vez instala las dos bases (tarda un par de minutos). Para empezar de cero:
+#   docker compose down -v
+# Las contraseñas de este archivo son solo para uso local; no exponga estos puertos a internet.
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres-local}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mongo:
+    image: mongo:8
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres-local}
+      SESSION_SECRET: ${SESSION_SECRET:-solo-para-demo-local}
+      PGHOST: postgres
+      MONGO_URL: mongodb://mongo:27017
+    ports:
+      - "3000:3000"
+
+volumes:
+  pg-data:
+  mongo-data:

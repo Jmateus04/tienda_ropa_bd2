@@ -1,0 +1,596 @@
+SET
+Null display is "(null)".
+=== Preparacion: variantes y clientes de prueba ===
+Variantes de prueba: 3 , 458
+
+=== 1. sp_registrar_cliente ===
+-- 1.1 cliente nuevo (esperado codigo 0)
+ p_codigo |            p_mensaje             | p_id_cliente 
+----------+----------------------------------+--------------
+        0 | Cliente registrado correctamente |          601
+(1 row)
+
+-- 1.2 documento duplicado (esperado codigo 4)
+ p_codigo |                          p_mensaje                          | p_id_cliente 
+----------+-------------------------------------------------------------+--------------
+        4 | Ya existe un cliente con ese documento o correo electronico |       (null)
+(1 row)
+
+-- 1.3 correo invalido (esperado codigo 5)
+ p_codigo |                   p_mensaje                    | p_id_cliente 
+----------+------------------------------------------------+--------------
+        5 | Correo electronico invalido: correo-sin-arroba |       (null)
+(1 row)
+
+        email         | nivel_inicial 
+----------------------+---------------
+ ana.perez@correo.com | BASICO
+(1 row)
+
+
+=== 2. sp_crear_pedido ===
+-- 2.1 venta ONLINE a domicilio, 2 productos (esperado codigo 0)
+ p_codigo |              p_mensaje               | p_id_pedido 
+----------+--------------------------------------+-------------
+        0 | Pedido 3201 creado. Total: 229700.00 |        3201
+(1 row)
+
+ id_pedido | estado | subtotal  | descuento_total | costo_envio |   total   | total_calculado 
+-----------+--------+-----------+-----------------+-------------+-----------+-----------------
+      3201 | PAGADO | 229700.00 |            0.00 |        0.00 | 229700.00 |       229700.00
+(1 row)
+
+ num_linea | id_variante | cantidad | precio_unitario | descuento_unitario | subtotal_linea 
+-----------+-------------+----------+-----------------+--------------------+----------------
+         1 |           3 |        2 |        39900.00 |               0.00 |       79800.00
+         2 |         458 |        1 |       149900.00 |               0.00 |      149900.00
+(2 rows)
+
+ metodo |   monto   |  estado  
+--------+-----------+----------
+ PSE    | 229700.00 | APROBADO
+(1 row)
+
+-- kardex generado por el trigger (salida de venta):
+ id_sucursal | id_variante |     tipo     | cantidad | stock_resultante 
+-------------+-------------+--------------+----------+------------------
+           6 |         458 | SALIDA_VENTA |       -1 |               39
+           6 |           3 | SALIDA_VENTA |       -2 |               38
+(2 rows)
+
+-- 2.2 stock insuficiente: ATOMICIDAD (esperado codigo 2 y NADA queda guardado)
+ p_codigo |                              p_mensaje                              | p_id_pedido 
+----------+---------------------------------------------------------------------+-------------
+        2 | Stock insuficiente para la variante 3 (disponible 5, solicitado 99) |      (null)
+(1 row)
+
+ pedidos_nuevos | cambio_stock_v1 | stock_v2_sigue_en_5 
+----------------+-----------------+---------------------
+              0 |               0 |                   5
+(1 row)
+
+-- 2.3 carrito vacio (esperado codigo 1)
+ p_codigo |                 p_mensaje                 | p_id_pedido 
+----------+-------------------------------------------+-------------
+        1 | El pedido debe tener al menos un producto |      (null)
+(1 row)
+
+-- 2.4 cliente inexistente (esperado codigo 1)
+ p_codigo |                  p_mensaje                  | p_id_pedido 
+----------+---------------------------------------------+-------------
+        1 | El cliente 999999 no existe o esta inactivo |      (null)
+(1 row)
+
+-- 2.5 domicilio sin direccion (esperado codigo 5: viola CHECK)
+ p_codigo |                                           p_mensaje                                            | p_id_pedido 
+----------+------------------------------------------------------------------------------------------------+-------------
+        5 | Datos invalidos: new row for relation "pedido" violates check constraint "ck_pedido_direccion" |      (null)
+(1 row)
+
+-- 2.6 direccion de OTRO cliente (esperado codigo 5: FK compuesta)
+ p_codigo |                                                            p_mensaje                                                            | p_id_pedido 
+----------+---------------------------------------------------------------------------------------------------------------------------------+-------------
+        5 | Datos invalidos: insert or update on table "pedido" violates foreign key constraint "pedido_id_direccion_envio_id_cliente_fkey" |      (null)
+(1 row)
+
+-- 2.7 venta de mostrador en tienda (esperado codigo 0, queda ENTREGADO y suma puntos)
+ p_codigo |              p_mensaje               | p_id_pedido 
+----------+--------------------------------------+-------------
+        0 | Pedido 3205 creado. Total: 299800.00 |        3205
+(1 row)
+
+ id_pedido |  estado   |   total   | puntos_ganados | nivel  
+-----------+-----------+-----------+----------------+--------
+      3205 | ENTREGADO | 299800.00 |            299 | BASICO
+(1 row)
+
+
+=== 3. sp_cambiar_estado_pedido y maquina de estados ===
+-- 3.1 transicion invalida ENTREGADO -> PAGADO (esperado codigo 3)
+ p_codigo |                              p_mensaje                               
+----------+----------------------------------------------------------------------
+        3 | Transicion de estado no permitida: ENTREGADO -> PAGADO (pedido 3205)
+(1 row)
+
+-- 3.1b cambiar al mismo estado (esperado codigo 3)
+ p_codigo |                    p_mensaje                    
+----------+-------------------------------------------------
+        3 | El pedido 3201 ya se encuentra en estado PAGADO
+(1 row)
+
+-- 3.2 PAGADO -> ENVIADO se salta un paso (esperado codigo 3)
+ p_codigo |                             p_mensaje                              
+----------+--------------------------------------------------------------------
+        3 | Transicion de estado no permitida: PAGADO -> ENVIADO (pedido 3201)
+(1 row)
+
+-- 3.3 flujo normal PAGADO -> EN_PREPARACION -> ENVIADO -> ENTREGADO (codigo 0 x3)
+ p_codigo |               p_mensaje               
+----------+---------------------------------------
+        0 | Pedido 3201: PAGADO -> EN_PREPARACION
+(1 row)
+
+ p_codigo |               p_mensaje                
+----------+----------------------------------------
+        0 | Pedido 3201: EN_PREPARACION -> ENVIADO
+(1 row)
+
+-- 3.3b con el pedido ENVIADO ya no se pueden tocar sus lineas (trigger, esperado ERROR TR003):
+psql:<stdin>:102: ERROR:  El pedido 3201 esta ENVIADO y sus lineas no se pueden modificar
+CONTEXT:  PL/pgSQL function fn_trg_detalle_bloqueo() line 8 at RAISE
+ p_codigo |             p_mensaje             
+----------+-----------------------------------
+        0 | Pedido 3201: ENVIADO -> ENTREGADO
+(1 row)
+
+-- 3.4 pedido inexistente (esperado codigo 1)
+ p_codigo |         p_mensaje          
+----------+----------------------------
+        1 | El pedido 999999 no existe
+(1 row)
+
+-- 3.5 trigger directo: UPDATE saltando el procedimiento (esperado ERROR TR002):
+psql:<stdin>:109: ERROR:  Transicion de estado no permitida: ENTREGADO -> CREADO (pedido 3201)
+CONTEXT:  PL/pgSQL function fn_trg_pedido_transicion() line 16 at RAISE
+-- 3.6 cancelar un pedido devuelve el stock y reembolsa el pago
+ p_codigo |              p_mensaje               | p_id_pedido 
+----------+--------------------------------------+-------------
+        0 | Pedido 3206 creado. Total: 131700.00 |        3206
+(1 row)
+
+ p_codigo |            p_mensaje             
+----------+----------------------------------
+        0 | Pedido 3206: PAGADO -> CANCELADO
+(1 row)
+
+ stock_antes | tras_venta | tras_cancelar | estado_pago | estado_pedido 
+-------------+------------+---------------+-------------+---------------
+          38 |         35 |            38 | REEMBOLSADO | CANCELADO
+(1 row)
+
+
+=== 4. sp_registrar_devolucion ===
+-- 4.1 devolver 1 de las 2 unidades del pedido de mostrador (esperado codigo 0)
+ p_codigo |                    p_mensaje                    | p_id_devolucion 
+----------+-------------------------------------------------+-----------------
+        0 | Devolucion 452 registrada. Reembolso: 149900.00 |             452
+(1 row)
+
+-- 4.2 devolver mas de lo disponible: quedaba 1, se piden 2 (esperado codigo 7)
+ p_codigo |                                   p_mensaje                                    | p_id_devolucion 
+----------+--------------------------------------------------------------------------------+-----------------
+        7 | Cantidad a devolver (2) supera lo disponible (1) en la linea 1 del pedido 3205 |          (null)
+(1 row)
+
+-- 4.3 pedido no entregado (esperado codigo 7)
+ p_codigo |                                      p_mensaje                                       | p_id_devolucion 
+----------+--------------------------------------------------------------------------------------+-----------------
+        7 | Solo se pueden devolver productos de pedidos ENTREGADOS (pedido 3206 esta CANCELADO) |          (null)
+(1 row)
+
+-- 4.4 linea inexistente (esperado codigo 1)
+ p_codigo |              p_mensaje               | p_id_devolucion 
+----------+--------------------------------------+-----------------
+        1 | La linea 9 del pedido 3205 no existe |          (null)
+(1 row)
+
+-- 4.5 devolucion por DEFECTO NO reingresa stock
+ p_codigo |                    p_mensaje                    | p_id_devolucion 
+----------+-------------------------------------------------+-----------------
+        0 | Devolucion 456 registrada. Reembolso: 149900.00 |             456
+(1 row)
+
+ cambio_stock 
+--------------
+            0
+(1 row)
+
+ id_devolucion | cantidad |      motivo      | monto_reembolsado | reingresa_stock 
+---------------+----------+------------------+-------------------+-----------------
+           452 |        1 | TALLA_INCORRECTA |         149900.00 | t
+           456 |        1 | DEFECTO          |         149900.00 | f
+(2 rows)
+
+
+=== 5. sp_ajustar_stock ===
+-- 5.1 entrada de mercancia (esperado codigo 0)
+ p_codigo |    p_mensaje     
+----------+------------------
+        0 | Stock actual: 34
+(1 row)
+
+-- 5.2 ajuste que dejaria negativo (esperado codigo 5, el stock no cambia)
+ p_codigo |               p_mensaje                
+----------+----------------------------------------
+        5 | El ajuste dejaria el stock en negativo
+(1 row)
+
+-- 5.3 tipo invalido (esperado codigo 1)
+ p_codigo |             p_mensaje              
+----------+------------------------------------
+        1 | Tipo de movimiento invalido: VENTA
+(1 row)
+
+        tipo        | cantidad | stock_resultante 
+--------------------+----------+------------------
+ ENTRADA_COMPRA     |       20 |               34
+ INVENTARIO_INICIAL |       14 |               14
+(2 rows)
+
+
+=== 6. sp_transferir_stock ===
+-- 6.1 transferencia valida bodega(6) -> tienda 3 (esperado codigo 0)
+ p_codigo |                      p_mensaje                       
+----------+------------------------------------------------------
+        0 | Se transfirieron 10 unidades de la sucursal 6 a la 3
+(1 row)
+
+-- 6.2 stock insuficiente en origen (esperado codigo 2)
+ p_codigo |                           p_mensaje                           
+----------+---------------------------------------------------------------
+        2 | Stock insuficiente en origen (disponible 18, solicitado 5000)
+(1 row)
+
+-- 6.3 origen = destino (esperado codigo 1)
+ p_codigo |                      p_mensaje                      
+----------+-----------------------------------------------------
+        1 | La sucursal de origen y destino deben ser distintas
+(1 row)
+
+ id_sucursal |         tipo          | cantidad | stock_resultante 
+-------------+-----------------------+----------+------------------
+           3 | TRANSFERENCIA_ENTRADA |       10 |               18
+           6 | TRANSFERENCIA_SALIDA  |      -10 |               28
+(2 rows)
+
+
+=== 7. sp_reponer_stock_bajo (cursor explicito) ===
+ p_codigo |             p_mensaje              | p_transferidas 
+----------+------------------------------------+----------------
+        0 | 2 variantes repuestas, 0 con error |              2
+(1 row)
+
+ id_variante | stock | stock_minimo 
+-------------+-------+--------------
+           3 |     9 |            3
+         458 |     9 |            3
+(2 rows)
+
+
+=== 8. sp_crear_producto y sp_actualizar_precio (+ trigger de auditoria) ===
+-- 8.1 producto nuevo con 3 tallas x 2 colores = 6 variantes (esperado codigo 0)
+ p_codigo |             p_mensaje              | p_id_producto 
+----------+------------------------------------+---------------
+        0 | Producto 47 creado con 6 variantes |            47
+(1 row)
+
+ variantes | skus_correctos | filas_inventario 
+-----------+----------------+------------------
+         6 |              6 |               36
+(1 row)
+
+-- 8.2 producto repetido: tallas duplicadas (esperado codigo 4 y NO queda producto huerfano)
+ p_codigo |                  p_mensaje                  | p_id_producto 
+----------+---------------------------------------------+---------------
+        4 | Tallas o colores repetidos para el producto |        (null)
+(1 row)
+
+ productos_nuevos 
+------------------
+                0
+(1 row)
+
+-- 8.3 categoria inexistente (esperado codigo 1)
+ p_codigo |           p_mensaje           | p_id_producto 
+----------+-------------------------------+---------------
+        1 | Categoria o marca inexistente |        (null)
+(1 row)
+
+-- 8.4 cambio de precio y precio invalido
+ p_codigo |     p_mensaje      
+----------+--------------------
+        0 | Precio actualizado
+(1 row)
+
+ p_codigo |             p_mensaje             
+----------+-----------------------------------
+        5 | El precio debe ser mayor que cero
+(1 row)
+
+ precio_anterior | precio_nuevo |  usuario_bd  
+-----------------+--------------+--------------
+        45900.00 |     49900.00 | tienda_owner
+(1 row)
+
+
+=== 9. sp_ajuste_masivo_precios (COMMIT y ROLLBACK explicitos) ===
+-- 9.1 +10% a Jeans (esperado codigo 0, COMMIT)
+ p_codigo |            p_mensaje            | p_afectados 
+----------+---------------------------------+-------------
+        0 | Se ajustaron 6 productos en 10% |           6
+(1 row)
+
+ razon_despues_antes 
+---------------------
+               1.100
+(1 row)
+
+-- 9.2 +1000% a Abrigos: algun precio superaria $1.500.000 (esperado codigo 5, ROLLBACK)
+ p_codigo |                    p_mensaje                    | p_afectados 
+----------+-------------------------------------------------+-------------
+        5 | El ajuste dejaria precios por encima de 1500000 |           0
+(1 row)
+
+ cambio_en_abrigos 
+-------------------
+              0.00
+(1 row)
+
+-- 9.3 -100%: precio quedaria en cero, viola CHECK (esperado codigo 5, ROLLBACK)
+ p_codigo |                    p_mensaje                     | p_afectados 
+----------+--------------------------------------------------+-------------
+        5 | El ajuste dejaria un precio menor o igual a cero |           0
+(1 row)
+
+-- 9.4 categoria inexistente (esperado codigo 1)
+ p_codigo |          p_mensaje           | p_afectados 
+----------+------------------------------+-------------
+        1 | La categoria 99999 no existe |           0
+(1 row)
+
+
+=== 10. Funciones ===
+  n999  | n1000 | n3000 
+--------+-------+-------
+ BASICO | PLATA | ORO
+(1 row)
+
+ envio_pagado | envio_gratis | recoger 
+--------------+--------------+---------
+        12000 |            0 |       0
+(1 row)
+
+             nombre             | descuento_hoy | descuento_black_friday 
+--------------------------------+---------------+------------------------
+ Bolso tote                     |      20000.00 |                      0
+ Camiseta básica cuello redondo |             0 |                  12000
+ Jean skinny tiro alto          |         30800 |                  30800
+(3 rows)
+
+ ventas_netas_octubre | octubre_sucursal1 
+----------------------+-------------------
+          73544800.00 |        9411200.00
+(1 row)
+
+ puesto | id_producto |             nombre             | unidades |  ingresos   
+--------+-------------+--------------------------------+----------+-------------
+      1 |           1 | Camiseta básica cuello redondo |      510 | 19885000.00
+      2 |           2 | Camiseta estampada manga corta |      275 | 13432500.00
+      3 |           3 | Camiseta oversize de algodón   |      262 | 15339800.00
+      4 |           4 | Blusa de lino manga larga      |      228 | 20074200.00
+      5 |           8 | Jean wide leg                  |      208 | 32523200.00
+(5 rows)
+
+-- autenticacion:
+     out_nombre      | out_rol 
+---------------------+---------
+ Carolina Rojas Ríos | ADMIN
+(1 row)
+
+ filas_con_clave_incorrecta 
+----------------------------
+                          0
+(1 row)
+
+
+=== 11. Bitacora de errores generados en esta corrida ===
+      procedimiento       | codigo |                                mensaje                                 | sqlstate_error 
+--------------------------+--------+------------------------------------------------------------------------+----------------
+ sp_registrar_cliente     |      4 | Ya existe un cliente con ese documento o correo electronico            | 23505
+ sp_registrar_cliente     |      5 | Correo electronico invalido: correo-sin-arroba                         | TR004
+ sp_crear_pedido          |      2 | Stock insuficiente para la variante 3 (disponible 5, solicitado 99)    | TR001
+ sp_crear_pedido          |      1 | El pedido debe tener al menos un producto                              | TR007
+ sp_crear_pedido          |      1 | El cliente 999999 no existe o esta inactivo                            | TR007
+ sp_crear_pedido          |      5 | Datos invalidos: new row for relation "pedido" violates check constrai | 23514
+ sp_crear_pedido          |      5 | Datos invalidos: insert or update on table "pedido" violates foreign k | 23503
+ sp_cambiar_estado_pedido |      3 | Transicion de estado no permitida: ENTREGADO -> PAGADO (pedido 3205)   | TR002
+ sp_cambiar_estado_pedido |      3 | El pedido 3201 ya se encuentra en estado PAGADO                        | TR002
+ sp_cambiar_estado_pedido |      3 | Transicion de estado no permitida: PAGADO -> ENVIADO (pedido 3201)     | TR002
+ sp_cambiar_estado_pedido |      1 | El pedido 999999 no existe                                             | TR007
+ sp_registrar_devolucion  |      7 | Cantidad a devolver (2) supera lo disponible (1) en la linea 1 del ped | TR006
+ sp_registrar_devolucion  |      7 | Solo se pueden devolver productos de pedidos ENTREGADOS (pedido 3206 e | TR006
+ sp_registrar_devolucion  |      1 | La linea 9 del pedido 3205 no existe                                   | TR007
+ sp_ajustar_stock         |      5 | El ajuste dejaria el stock en negativo                                 | 23514
+ sp_ajustar_stock         |      1 | Tipo de movimiento invalido: VENTA                                     | TR007
+ sp_transferir_stock      |      2 | Stock insuficiente en origen (disponible 18, solicitado 5000)          | TR001
+ sp_transferir_stock      |      1 | La sucursal de origen y destino deben ser distintas                    | TR007
+ sp_crear_producto        |      4 | Tallas o colores repetidos para el producto                            | 23505
+ sp_crear_producto        |      1 | Categoria o marca inexistente                                          | 23503
+ sp_actualizar_precio     |      5 | El precio debe ser mayor que cero                                      | 23514
+ sp_ajuste_masivo_precios |      5 | El ajuste dejaria precios por encima de 1500000                        | TR008
+ sp_ajuste_masivo_precios |      5 | El ajuste dejaria un precio menor o igual a cero                       | 23514
+ sp_ajuste_masivo_precios |      1 | La categoria 99999 no existe                                           | TR007
+(24 rows)
+
+
+=== 11b. sp_agregar_direccion ===
+-- la primera direccion queda como principal; una segunda marcada principal desplaza a la anterior
+ p_codigo |            p_mensaje             | p_id_cliente 
+----------+----------------------------------+--------------
+        0 | Cliente registrado correctamente |          604
+(1 row)
+
+ p_codigo |     p_mensaje      | p_id_direccion 
+----------+--------------------+----------------
+        0 | Direccion agregada |            802
+(1 row)
+
+ p_codigo |     p_mensaje      | p_id_direccion 
+----------+--------------------+----------------
+        0 | Direccion agregada |            803
+(1 row)
+
+  alias  | es_principal 
+---------+--------------
+ Casa    | f
+ Oficina | t
+(2 rows)
+
+-- cliente inexistente (esperado codigo 1) y ciudad inexistente (esperado codigo 1)
+ p_codigo |                  p_mensaje                  | p_id_direccion 
+----------+---------------------------------------------+----------------
+        1 | El cliente 999999 no existe o esta inactivo |         (null)
+(1 row)
+
+ p_codigo |          p_mensaje           | p_id_direccion 
+----------+------------------------------+----------------
+        1 | La ciudad indicada no existe |         (null)
+(1 row)
+
+
+=== 12. Seguridad: permisos por rol (se ejecuta como superusuario con SET ROLE) ===
+-- 12.1 la aplicacion (app_tienda) puede leer vistas
+ productos_en_catalogo 
+-----------------------
+                    47
+(1 row)
+
+-- 12.1b las vistas que invocan funciones tambien funcionan (precio_final usa fn_descuento_unitario)
+      nombre      | precio_base | descuento_vigente | precio_final 
+------------------+-------------+-------------------+--------------
+ Chaqueta de jean |   219900.00 |             55000 |    164900.00
+ Chaqueta bomber  |   249900.00 |             62500 |    187400.00
+(2 rows)
+
+ ventas_netas_ok | top3_filas 
+-----------------+------------
+ t               |          3
+(1 row)
+
+-- 12.2 la aplicacion NO puede escribir directamente en tablas (esperado: permission denied)
+psql:<stdin>:242: ERROR:  permission denied for table cliente
+psql:<stdin>:243: ERROR:  permission denied for table producto
+psql:<stdin>:244: ERROR:  permission denied for table pedido
+-- 12.3 la aplicacion NO puede leer usuarios ni hashes (esperado: permission denied)
+psql:<stdin>:246: ERROR:  permission denied for table usuario_sistema
+-- 12.4 pero SI puede operar mediante procedimientos (SECURITY DEFINER)
+ p_codigo |            p_mensaje             | p_id_cliente 
+----------+----------------------------------+--------------
+        0 | Cliente registrado correctamente |          605
+(1 row)
+
+-- 12.4b TODOS los procedimientos se ejecutan correctamente con el usuario de la aplicacion
+ p_codigo |     p_mensaje      | p_id_direccion 
+----------+--------------------+----------------
+        0 | Direccion agregada |            805
+(1 row)
+
+ p_codigo |              p_mensaje              | p_id_pedido 
+----------+-------------------------------------+-------------
+        0 | Pedido 3207 creado. Total: 51900.00 |        3207
+(1 row)
+
+ p_codigo |               p_mensaje               
+----------+---------------------------------------
+        0 | Pedido 3207: PAGADO -> EN_PREPARACION
+(1 row)
+
+ p_codigo |                   p_mensaje                    | p_id_devolucion 
+----------+------------------------------------------------+-----------------
+        0 | Devolucion 457 registrada. Reembolso: 99900.00 |             457
+(1 row)
+
+ p_codigo |    p_mensaje     
+----------+------------------
+        0 | Stock actual: 14
+(1 row)
+
+ p_codigo |                      p_mensaje                      
+----------+-----------------------------------------------------
+        0 | Se transfirieron 1 unidades de la sucursal 6 a la 2
+(1 row)
+
+ p_codigo |             p_mensaje              | p_id_producto 
+----------+------------------------------------+---------------
+        0 | Producto 50 creado con 1 variantes |            50
+(1 row)
+
+ p_codigo |     p_mensaje      
+----------+--------------------
+        0 | Precio actualizado
+(1 row)
+
+ p_codigo |             p_mensaje              | p_transferidas 
+----------+------------------------------------+----------------
+        0 | 0 variantes repuestas, 0 con error |              0
+(1 row)
+
+-- 12.4c el ajuste masivo (COMMIT/ROLLBACK) NO esta concedido a app_tienda (esperado: permission denied) pero SI a app_admin
+psql:<stdin>:265: ERROR:  permission denied for procedure sp_ajuste_masivo_precios
+ p_codigo |           p_mensaje            | p_afectados 
+----------+--------------------------------+-------------
+        0 | Se ajustaron 2 productos en 1% |           2
+(1 row)
+
+ p_codigo |                    p_mensaje                    | p_afectados 
+----------+-------------------------------------------------+-------------
+        5 | El ajuste dejaria precios por encima de 1500000 |           0
+(1 row)
+
+-- 12.5 no puede ejecutar la rutina interna de bitacora (esperado: permission denied)
+psql:<stdin>:273: ERROR:  permission denied for procedure sp_registrar_bitacora
+-- 12.6 seguridad por fila (RLS): el vendedor solo ve pedidos de su sucursal
+   sesion   | pedidos_visibles | sucursales_distintas 
+------------+------------------+----------------------
+ sucursal 1 |              432 |                    1
+(1 row)
+
+   sesion   | pedidos_visibles | sucursales_distintas 
+------------+------------------+----------------------
+ sucursal 3 |              385 |                    1
+(1 row)
+
+    sesion    | pedidos_visibles 
+--------------+------------------
+ sin sucursal |                0
+(1 row)
+
+-- 12.7 el vendedor no puede borrar ni leer clientes (esperado: permission denied)
+psql:<stdin>:285: ERROR:  permission denied for table pedido
+psql:<stdin>:286: ERROR:  permission denied for table cliente
+-- 12.8 el analista solo ve indicadores, no datos personales
+ ve_ventas_diarias 
+-------------------
+ t
+(1 row)
+
+psql:<stdin>:292: ERROR:  permission denied for view vw_clientes
+psql:<stdin>:293: ERROR:  permission denied for table cliente
+-- 12.9 las contrasenas estan cifradas con bcrypt (no se almacenan en claro)
+ username  | prefijo_hash | longitud 
+-----------+--------------+----------
+ admin     | $2a$10$      |       60
+ analista  | $2a$10$      |       60
+ vendedor1 | $2a$10$      |       60
+(3 rows)
+
