@@ -141,7 +141,7 @@ SELECT p.nombre,
        (SELECT id_categoria FROM categoria WHERE nombre = p.categoria),
        (SELECT id_marca FROM marca WHERE nombre = p.marca),
        p.genero, p.precio,
-       TIMESTAMPTZ '2025-06-01 09:00-05' + (p.n * 4) * interval '1 day'
+       date_trunc('day', now()) - interval '520 days' + interval '9 hours' + (p.n * 4) * interval '1 day'
   FROM tmp_prod p ORDER BY p.n;
 
 -- Variantes: talla x color (3 o 4 colores por producto)
@@ -183,7 +183,7 @@ SELECT CASE WHEN g % 40 = 0 THEN 'CE' ELSE 'CC' END,
        translate(lower(t.ape[1 + (g * 3) % 20]), 'áéíóúñ', 'aeioun') || g || '@' ||
        (ARRAY['gmail.com','hotmail.com','outlook.com','yahoo.es'])[1 + g % 4],
        '3' || lpad(floor(random() * 1000000000)::bigint::text, 9, '0'),
-       TIMESTAMPTZ '2025-01-02 10:00-05' + (random() * 300)::int * interval '1 day'
+       date_trunc('day', now()) - interval '670 days' + interval '10 hours' + (random() * 300)::int * interval '1 day'
   FROM generate_series(1, 600) g CROSS JOIN tmp_nombres t;
 
 INSERT INTO perfil_fidelizacion (id_cliente) SELECT id_cliente FROM cliente;
@@ -206,11 +206,12 @@ SELECT c.id_cliente, 'Trabajo',
 -- Promociones
 -- ---------------------------------------------------------------------
 INSERT INTO promocion (nombre, tipo_descuento, valor, fecha_inicio, fecha_fin, activa) VALUES
-    ('Jeans de temporada 20%',          'PORCENTAJE', 20,    '2026-10-15', '2026-11-30', true),
-    ('Liquidación de abrigos 25%',      'PORCENTAJE', 25,    '2026-10-01', '2026-12-31', true),
-    ('Bolsos con $20.000 menos',        'MONTO',      20000, '2026-10-20', '2026-11-15', true),
-    ('Viernes de camisetas 30%',        'PORCENTAJE', 30,    '2026-11-20', '2026-11-30', true),
-    ('Rebajas de mitad de año 15%',     'PORCENTAJE', 15,    '2026-06-15', '2026-07-15', true);
+    -- Fechas relativas al dia de la instalacion, para que la demo siempre tenga promociones vigentes
+    ('Jeans de temporada 20%',          'PORCENTAJE', 20,    current_date - 20,  current_date + 26, true),
+    ('Liquidación de abrigos 25%',      'PORCENTAJE', 25,    current_date - 34,  current_date + 57, true),
+    ('Bolsos con $20.000 menos',        'MONTO',      20000, current_date - 15,  current_date + 11, true),
+    ('Viernes de camisetas 30%',        'PORCENTAJE', 30,    current_date + 16,  current_date + 26, true),
+    ('Rebajas de mitad de año 15%',     'PORCENTAJE', 15,    current_date - 142, current_date - 112, true);
 
 INSERT INTO promocion_producto (id_promocion, id_producto)
 SELECT pr.id_promocion, p.id_producto
@@ -240,7 +241,7 @@ SELECT g,
        random() < 0.55                                  AS es_tienda,
        1 + floor(random() * 5)::int                     AS suc_fisica,
        random() < 0.75                                  AS domicilio,
-       TIMESTAMPTZ '2025-11-05 09:00-05' + (random() * 363)::int * interval '1 day'
+       date_trunc('day', now()) - interval '364 days' + interval '9 hours' + (random() * 363)::int * interval '1 day'
                   + floor(random() * 12) * interval '1 hour' + floor(random() * 60) * interval '1 minute' AS fecha
   FROM generate_series(1, 3200) g;
 

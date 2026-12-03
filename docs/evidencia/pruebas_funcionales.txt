@@ -32,23 +32,23 @@ Variantes de prueba: 3 , 458
 -- 2.1 venta ONLINE a domicilio, 2 productos (esperado codigo 0)
  p_codigo |              p_mensaje               | p_id_pedido 
 ----------+--------------------------------------+-------------
-        0 | Pedido 3201 creado. Total: 229700.00 |        3201
+        0 | Pedido 3201 creado. Total: 211700.00 |        3201
 (1 row)
 
  id_pedido | estado | subtotal  | descuento_total | costo_envio |   total   | total_calculado 
 -----------+--------+-----------+-----------------+-------------+-----------+-----------------
-      3201 | PAGADO | 229700.00 |            0.00 |        0.00 | 229700.00 |       229700.00
+      3201 | PAGADO | 229700.00 |        30000.00 |    12000.00 | 211700.00 |       211700.00
 (1 row)
 
  num_linea | id_variante | cantidad | precio_unitario | descuento_unitario | subtotal_linea 
 -----------+-------------+----------+-----------------+--------------------+----------------
          1 |           3 |        2 |        39900.00 |               0.00 |       79800.00
-         2 |         458 |        1 |       149900.00 |               0.00 |      149900.00
+         2 |         458 |        1 |       149900.00 |           30000.00 |      119900.00
 (2 rows)
 
  metodo |   monto   |  estado  
 --------+-----------+----------
- PSE    | 229700.00 | APROBADO
+ PSE    | 211700.00 | APROBADO
 (1 row)
 
 -- kardex generado por el trigger (salida de venta):
@@ -96,12 +96,12 @@ Variantes de prueba: 3 , 458
 -- 2.7 venta de mostrador en tienda (esperado codigo 0, queda ENTREGADO y suma puntos)
  p_codigo |              p_mensaje               | p_id_pedido 
 ----------+--------------------------------------+-------------
-        0 | Pedido 3205 creado. Total: 299800.00 |        3205
+        0 | Pedido 3205 creado. Total: 239800.00 |        3205
 (1 row)
 
  id_pedido |  estado   |   total   | puntos_ganados | nivel  
 -----------+-----------+-----------+----------------+--------
-      3205 | ENTREGADO | 299800.00 |            299 | BASICO
+      3205 | ENTREGADO | 239800.00 |            239 | BASICO
 (1 row)
 
 
@@ -173,7 +173,7 @@ CONTEXT:  PL/pgSQL function fn_trg_pedido_transicion() line 16 at RAISE
 -- 4.1 devolver 1 de las 2 unidades del pedido de mostrador (esperado codigo 0)
  p_codigo |                    p_mensaje                    | p_id_devolucion 
 ----------+-------------------------------------------------+-----------------
-        0 | Devolucion 452 registrada. Reembolso: 149900.00 |             452
+        0 | Devolucion 443 registrada. Reembolso: 119900.00 |             443
 (1 row)
 
 -- 4.2 devolver mas de lo disponible: quedaba 1, se piden 2 (esperado codigo 7)
@@ -197,7 +197,7 @@ CONTEXT:  PL/pgSQL function fn_trg_pedido_transicion() line 16 at RAISE
 -- 4.5 devolucion por DEFECTO NO reingresa stock
  p_codigo |                    p_mensaje                    | p_id_devolucion 
 ----------+-------------------------------------------------+-----------------
-        0 | Devolucion 456 registrada. Reembolso: 149900.00 |             456
+        0 | Devolucion 447 registrada. Reembolso: 119900.00 |             447
 (1 row)
 
  cambio_stock 
@@ -207,8 +207,8 @@ CONTEXT:  PL/pgSQL function fn_trg_pedido_transicion() line 16 at RAISE
 
  id_devolucion | cantidad |      motivo      | monto_reembolsado | reingresa_stock 
 ---------------+----------+------------------+-------------------+-----------------
-           452 |        1 | TALLA_INCORRECTA |         149900.00 | t
-           456 |        1 | DEFECTO          |         149900.00 | f
+           443 |        1 | TALLA_INCORRECTA |         119900.00 | t
+           447 |        1 | DEFECTO          |         119900.00 | f
 (2 rows)
 
 
@@ -372,23 +372,23 @@ CONTEXT:  PL/pgSQL function fn_trg_pedido_transicion() line 16 at RAISE
 
              nombre             | descuento_hoy | descuento_black_friday 
 --------------------------------+---------------+------------------------
- Bolso tote                     |      20000.00 |                      0
- Camiseta básica cuello redondo |             0 |                  12000
- Jean skinny tiro alto          |         30800 |                  30800
+ Bolso tote                     |             0 |               20000.00
+ Camiseta básica cuello redondo |             0 |                      0
+ Jean skinny tiro alto          |             0 |                  30800
 (3 rows)
 
  ventas_netas_octubre | octubre_sucursal1 
 ----------------------+-------------------
-          73544800.00 |        9411200.00
+          69046500.00 |        8891300.00
 (1 row)
 
  puesto | id_producto |             nombre             | unidades |  ingresos   
 --------+-------------+--------------------------------+----------+-------------
-      1 |           1 | Camiseta básica cuello redondo |      510 | 19885000.00
-      2 |           2 | Camiseta estampada manga corta |      275 | 13432500.00
-      3 |           3 | Camiseta oversize de algodón   |      262 | 15339800.00
-      4 |           4 | Blusa de lino manga larga      |      228 | 20074200.00
-      5 |           8 | Jean wide leg                  |      208 | 32523200.00
+      1 |           1 | Camiseta básica cuello redondo |      491 | 19178900.00
+      2 |           2 | Camiseta estampada manga corta |      291 | 14255900.00
+      3 |           3 | Camiseta oversize de algodón   |      261 | 15261900.00
+      4 |           4 | Blusa de lino manga larga      |      232 | 20397800.00
+      5 |           5 | Blusa satinada con lazo        |      212 | 16530800.00
 (5 rows)
 
 -- autenticacion:
@@ -476,10 +476,10 @@ CONTEXT:  PL/pgSQL function fn_trg_pedido_transicion() line 16 at RAISE
 (1 row)
 
 -- 12.1b las vistas que invocan funciones tambien funcionan (precio_final usa fn_descuento_unitario)
-      nombre      | precio_base | descuento_vigente | precio_final 
-------------------+-------------+-------------------+--------------
- Chaqueta de jean |   219900.00 |             55000 |    164900.00
- Chaqueta bomber  |   249900.00 |             62500 |    187400.00
+        nombre         | precio_base | descuento_vigente | precio_final 
+-----------------------+-------------+-------------------+--------------
+ Jean skinny tiro alto |   153900.00 |             30800 |    123100.00
+ Jean mom fit          |   164900.00 |             33000 |    131900.00
 (2 rows)
 
  ventas_netas_ok | top3_filas 
@@ -517,7 +517,7 @@ psql:<stdin>:246: ERROR:  permission denied for table usuario_sistema
 
  p_codigo |                   p_mensaje                    | p_id_devolucion 
 ----------+------------------------------------------------+-----------------
-        0 | Devolucion 457 registrada. Reembolso: 99900.00 |             457
+        0 | Devolucion 448 registrada. Reembolso: 99900.00 |             448
 (1 row)
 
  p_codigo |    p_mensaje     
