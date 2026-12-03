@@ -10,6 +10,8 @@ Sistema de ventas e inventario para una cadena de tiendas de ropa con **5 sucurs
 
 > Proyecto final de **Bases de Datos 2** · Ingeniería de Sistemas · Universidad El Bosque · 2026-2
 
+![Catálogo](docs/img/capturas/catalogo.jpg)
+
 ---
 
 ## El problema
@@ -26,6 +28,19 @@ Si dos clientes compran la **última unidad** al mismo tiempo, el sistema no pue
 | ↩️ **Transacciones explícitas** | El ajuste masivo de precios usa `COMMIT`/`ROLLBACK` con un rol administrativo separado: se aplica todo o nada. |
 | 🍃 **MongoDB donde tiene sentido** | Ficha técnica variable, reseñas, imágenes en **GridFS**, carritos y eventos. El dinero y el stock **nunca** salen de PostgreSQL. |
 | 📊 **16 reportes gerenciales** | Ventas, rotación, devoluciones y fidelización, con planes de ejecución medidos con y sin índice. |
+
+## Capturas
+
+| Detalle del producto: ficha técnica desde MongoDB | Stock por variante y sucursal desde PostgreSQL |
+|---|---|
+| ![Detalle](docs/img/capturas/detalle-producto.jpg) | ![Disponibilidad](docs/img/capturas/disponibilidad.jpg) |
+
+<details>
+<summary>Reseñas verificadas (MongoDB)</summary>
+
+![Reseñas](docs/img/capturas/resenas.jpg)
+
+</details>
 
 ## Arquitectura
 
