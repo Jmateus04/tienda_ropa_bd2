@@ -8,8 +8,6 @@ Sistema de ventas e inventario para una cadena de tiendas de ropa con **5 sucurs
 ![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-compose-2496ED?logo=docker&logoColor=white)
 
-🎥 **Demo en video:** https://youtu.be/6VmBEApvuOw
-
 > Proyecto final de **Bases de Datos 2** · Ingeniería de Sistemas · Universidad El Bosque · 2026-2
 
 ---
