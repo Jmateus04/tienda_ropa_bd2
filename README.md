@@ -107,6 +107,12 @@ Unidades antes: 200  despues: 200 (deben ser iguales: no se crean ni pierden uni
 RESULTADO: OK
 ```
 
+Los permisos de la API por rol se prueban sin bases de datos:
+
+```bash
+cd app && npm ci && npm run test:permisos
+```
+
 Los errores que aparecen en `pruebas_funcionales.txt` son intencionales: comprueban que los triggers y los permisos **bloquean** lo que deben bloquear.
 
 Las consultas de MongoDB se prueban con `mongosh tienda_ropa_nosql --file db/mongo/02_crud.js` (y `03_consultas_complejas.js`, `04_agregaciones.js`).
@@ -128,6 +134,7 @@ docs/           Documentación en PDF, diagramas y evidencia de pruebas
 
 | Documento | Qué tiene |
 |---|---|
+| [API REST](docs/API.md) | Todas las rutas, quién puede usarlas y qué procedimiento llaman |
 | [01 Propuesta y supuestos](docs/01_Propuesta_y_Supuestos.pdf) | Problema, alcance y supuestos |
 | [02 Modelado de datos](docs/02_Modelado_de_Datos.pdf) | Modelo ER, lógico y normalización |
 | [03 Diccionario de datos](docs/03_Diccionario_de_Datos.pdf) | Tablas, columnas, restricciones y rutinas |
