@@ -3,7 +3,7 @@ const router = require('express').Router();
 const db = require('../db');
 const { requiereRol, asincrono, entero } = require('../auth');
 
-router.use(requiereRol('ADMIN', 'ANALISTA'));
+router.use('/reportes', requiereRol('ADMIN', 'ANALISTA'));
 
 router.get('/reportes/resumen', asincrono(async (req, res) => {
   const [[v], [ped], [bajo], [oro], rating, sesiones] = await Promise.all([

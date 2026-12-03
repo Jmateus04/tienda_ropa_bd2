@@ -3,7 +3,7 @@ const router = require('express').Router();
 const db = require('../db');
 const { requiereSesion, requiereRol, asincrono, entero, texto } = require('../auth');
 
-router.use(requiereSesion);
+router.use(['/inventario', '/kardex'], requiereSesion);
 
 router.get('/inventario/buscar', asincrono(async (req, res) => {
   const q = texto(req.query.q, 60); const suc = entero(req.query.sucursal); const p = []; const donde = ['activa'];

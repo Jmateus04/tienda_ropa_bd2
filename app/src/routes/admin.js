@@ -3,7 +3,7 @@ const router = require('express').Router();
 const db = require('../db');
 const { requiereRol, asincrono, entero, texto, pagina } = require('../auth');
 
-router.use(requiereRol('ADMIN'));
+router.use('/admin', requiereRol('ADMIN'));
 const GENEROS = ['MUJER', 'HOMBRE', 'NINA', 'NINO', 'UNISEX'];
 
 // Solo claves simples y valores escalares o listas de texto: evita inyectar operadores ($) o estructuras profundas

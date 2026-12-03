@@ -5,7 +5,8 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "seed:mongo": "node seed/seed_mongo.js"
+    "seed:mongo": "node seed/seed_mongo.js",
+    "test:permisos": "node ../scripts/prueba_permisos.js"
   },
   "license": "UNLICENSED",
   "private": true,

@@ -3,7 +3,7 @@ const router = require('express').Router();
 const db = require('../db');
 const { requiereSesion, requiereRol, asincrono, entero, texto, pagina } = require('../auth');
 
-router.use(requiereRol('ADMIN', 'VENDEDOR'));
+router.use('/clientes', requiereRol('ADMIN', 'VENDEDOR'));
 const POR_PAGINA = 15;
 
 router.get('/clientes', asincrono(async (req, res) => {

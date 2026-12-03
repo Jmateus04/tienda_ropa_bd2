@@ -3,7 +3,7 @@ const router = require('express').Router();
 const db = require('../db');
 const { requiereSesion, requiereRol, asincrono, entero, texto, pagina } = require('../auth');
 
-router.use(requiereRol('ADMIN', 'VENDEDOR'));
+router.use('/pedidos', requiereRol('ADMIN', 'VENDEDOR'));
 const ESTADOS = ['CREADO', 'PAGADO', 'EN_PREPARACION', 'ENVIADO', 'ENTREGADO', 'CANCELADO'];
 const METODOS = ['EFECTIVO', 'TARJETA_CREDITO', 'TARJETA_DEBITO', 'PSE', 'NEQUI', 'TRANSFERENCIA'];
 const MOTIVOS = ['TALLA_INCORRECTA', 'DEFECTO', 'NO_ME_GUSTO', 'ERROR_ENVIO', 'OTRO'];
