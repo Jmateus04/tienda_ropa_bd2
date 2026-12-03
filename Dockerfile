@@ -13,7 +13,9 @@ COPY db db
 COPY scripts scripts
 COPY app app
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh scripts/*.sh
+# Por si el repo se clonó en Windows con saltos de línea CRLF
+RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh scripts/*.sh db/postgres/*.sql db/mongo/*.js \
+ && chmod +x /usr/local/bin/entrypoint.sh scripts/*.sh
 
 EXPOSE 3000
 ENTRYPOINT ["entrypoint.sh"]

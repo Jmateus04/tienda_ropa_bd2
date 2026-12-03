@@ -1,0 +1,6 @@
+# Los scripts se ejecutan dentro de Linux (Docker/VM): siempre con saltos de linea LF
+*.sh text eol=lf
+*.sql text eol=lf
+*.js text eol=lf
+Dockerfile text eol=lf
+*.service text eol=lf
